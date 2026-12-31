@@ -120,6 +120,19 @@ function locate() {
   });
 }
 
+// A first guess at where someone is, from their internet connection, so no permission prompt is needed.
+// BigDataCloud does this when it's called without coordinates. The guess can be a town or two off (or
+// further, on a VPN), so load() says it's a guess. No quick answer? Start with the default city instead.
+async function nearby() {
+  try {
+    const r = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en', { signal: AbortSignal.timeout(4000) });
+    const j = await r.json(), town = j.city || j.locality;
+    if (!r.ok || !town || !Number.isFinite(j.latitude) || !Number.isFinite(j.longitude)) throw new Error('noguess');
+    return { name: [town, j.principalSubdivision || j.countryName].filter(Boolean).join(', '),
+      lat: +j.latitude.toFixed(2), lon: +j.longitude.toFixed(2), cc: j.countryCode || null, guess: true };
+  } catch (e) { return geocode(DEFAULT_CITY); }
+}
+
 // Sample data: a made-up autumn forecast, used when live data can't be reached.
 function sampleData() {
   const now = new Date(); now.setMinutes(0, 0, 0);
@@ -205,10 +218,10 @@ function showNotice(text, lead) {
   n.hidden = !text && !lead;
 }
 
-// Pass a city name, or HERE to use the phone's or browser's own location.
-const HERE = '@here', DEFAULT_CITY = 'Lexington, Kentucky';
+// Pass a city name, HERE to use the phone's or browser's own location, or NEARBY for a first guess.
+const HERE = '@here', NEARBY = '@nearby', DEFAULT_CITY = 'Nicholasville, Kentucky';
 async function load(cityName) {
-  const here = cityName === HERE, btn = $('locate');
+  const here = cityName === HERE, btn = $('locate'), mine = load.latest = (load.latest || 0) + 1;
   document.querySelector('.wrap').classList.add('loading');
   if (here) { btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true'); }
   try {
@@ -217,20 +230,27 @@ async function load(cityName) {
       try { place = await locate(); }
       catch (e) {
         if (state.data || !e.why) throw e;
-        // Very first load and no location: carry on with the default city, and say why.
-        note = e.why; place = await geocode(DEFAULT_CITY);
+        // Very first load and no location: carry on with a best guess, and say why.
+        note = e.why; place = await nearby();
       }
+    } else if (cityName === NEARBY) {
+      place = await nearby();
+      if (place.guess) note = 'This is our best guess at where you are. If it’s a little off, look up your city or tap “Use my location”.';
     } else place = await geocode(cityName);
-    state.data = await forecast(place);
+    const data = await forecast(place);
+    if (mine !== load.latest) return;   // someone picked another place while this one was loading
+    state.data = data;
     state.live = true;
     showNotice(note);
     btn.classList.toggle('on', here && !note);
-    if (!note) try {
+    // Only remember places people chose, so a first guess is made fresh each visit.
+    if (!note && cityName !== NEARBY) try {
       if (here) localStorage.setItem('ks-where', 'here');
       else { localStorage.setItem('ks-city', cityName); localStorage.removeItem('ks-where'); }
     } catch (e) {}
   } catch (err) {
-    if (err.message === 'notfound') {
+    if (mine !== load.latest) return;
+    if (err.message === 'notfound' && cityName !== NEARBY) {
       showNotice(`We couldn't find “${cityName}”. Try adding the state or country, like “Dayton, Ohio”.`);
     } else if (err.why) {
       showNotice(err.why);   // location trouble: keep showing the forecast we already have
@@ -293,7 +313,7 @@ $('locate').addEventListener('click', () => { if (!$('locate').classList.contain
 // so a permission prompt never pops up before the page has loaded.
 document.addEventListener('DOMContentLoaded', async () => {
   setUnit(state.unit);
-  let startCity = DEFAULT_CITY, wantsHere = false;
+  let startCity = NEARBY, wantsHere = false;
   try { startCity = localStorage.getItem('ks-city') || startCity; wantsHere = localStorage.getItem('ks-where') === 'here'; } catch (e) {}
   if (wantsHere) {
     try { if ((await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') startCity = HERE; } catch (e) {}
