@@ -16,7 +16,7 @@ Guidance for working in this repository.
   ```
 
 - When network calls fail (sandboxed previews, offline), the app falls back to `sampleData()` and an example alert, and shows a "Showing a sample forecast" notice. That notice means fetches failed. It does not mean the code is broken.
-- No API keys are needed. Every data source is free and keyless: Open-Meteo (geocoding and forecast), BigDataCloud (place name for "Use my location"), api.weather.gov (alerts), the Iowa Environmental Mesonet (NOAA NEXRAD radar tiles), RainViewer (world radar), and OpenFreeMap (basemap).
+- No API keys are needed. Every data source is free and keyless: Open-Meteo (geocoding and forecast), BigDataCloud (place name for "Use my location", and the first-visit location estimate), api.weather.gov (alerts), the Iowa Environmental Mesonet (NOAA NEXRAD radar tiles), RainViewer (world radar), and OpenFreeMap (basemap).
 
 ## Layout
 
@@ -50,7 +50,7 @@ images/earth.png  1024×512 equirectangular Earth texture for the globe
    `{ place, lat, lon, cc, current, hourly[24], daily[10] }`. `sampleData()` returns the same shape.
 3. The result goes into `state.data`, then `render()` redraws the whole page and hands the location to `globe`, `radar` and `alerts`.
 4. `render()` is idempotent and re-runs on unit changes. Alerts only refetch when location or live/sample status changes (`render.alertKey`).
-5. On startup `.wrap` has the `booting` class, so only the header and a "Finding your forecast…" line show. `load()` fetches the starting place, then removes `booting`. The starting place is your location if `ks-where` is `here` and the browser already grants location permission (startup never triggers a permission prompt); otherwise it is the saved city or `DEFAULT_CITY` ("Nicholasville, Kentucky"). Sample data appears only as a fallback, when live data can't load or the first city isn't found.
+5. On startup `.wrap` has the `booting` class, so only the header and a "Finding your forecast…" line show. `load()` fetches the starting place, then removes `booting`. The starting place is your location if `ks-where` is `here` and the browser already grants location permission (startup never triggers a permission prompt); otherwise it is the saved city, or `load(NEARBY)` for someone who has never picked a place. `nearby()` calls BigDataCloud without coordinates, which estimates the location from the internet connection with no permission prompt. The page says it is a guess, and it is never saved. If there is no estimate within 4 seconds, it uses `DEFAULT_CITY` ("Nicholasville, Kentucky"). `load.latest` lets the newest `load()` win when several overlap. Sample data appears only as a fallback, when live data can't load or the first city isn't found.
 
 - `describe(code, isDay)` maps WMO weather codes to a group (`clear/partly/cloud/fog/rain/snow/storm`), a label, a sky theme, and a gentle message. `icon(code, isDay)` draws inline SVG for each group.
 - Radar: US locations (`cc === 'US'`) use NOAA NEXRAD via IEM (last 50 min, 5-min steps). Everywhere else uses RainViewer (maxNativeZoom 7). The basemap is OpenFreeMap through MapLibre, restyled when the theme changes.
