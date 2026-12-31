@@ -206,7 +206,7 @@ function showNotice(text, lead) {
 }
 
 // Pass a city name, or HERE to use the phone's or browser's own location.
-const HERE = '@here', DEFAULT_CITY = 'Lexington, Kentucky';
+const HERE = '@here', DEFAULT_CITY = 'Nicholasville, Kentucky';
 async function load(cityName) {
   const here = cityName === HERE, btn = $('locate');
   document.querySelector('.wrap').classList.add('loading');
