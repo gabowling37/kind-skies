@@ -76,7 +76,9 @@ form.search:focus-within { border-color: var(--accent); }
 /* Sits above everything, including the radar map's controls (z-index 1000). */
 .suggestions { position: absolute; z-index: 1100; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 6px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 8px 24px rgba(46, 42, 59, .16); }
 .suggestions li { padding: 10px 12px; border-radius: 12px; cursor: pointer; overflow-wrap: anywhere; }
-.suggestions li:hover, .suggestions li[aria-selected="true"] { background: var(--accent-soft); }
+.suggestions li { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.suggestions li:active, .suggestions li[aria-selected="true"] { background: var(--accent-soft); }
+@media (hover: hover) { .suggestions li:hover { background: var(--accent-soft); } }
 .suggestions small { font-size: 13px; color: var(--ink-soft); }
 
 .notice { background: var(--accent-soft); border-radius: 14px; padding: 10px 14px; font-size: 14px; color: var(--ink); }

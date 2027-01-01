@@ -3,7 +3,7 @@
 // If suggestions can't load, the box simply works as it always has: type a city and press Go.
 (() => {
   const form = $('search-form'), input = $('city'), list = $('city-list');
-  let places = [], active = -1, timer = 0, request = 0;
+  let places = [], active = -1, timer = 0, request = 0, pressing = false;
 
   function close() {
     clearTimeout(timer); request++;   // also ignores any answer still on its way
@@ -21,6 +21,8 @@
   function choose(place) {
     input.value = place.name;
     close();
+    input.blur();   // tucks the phone keyboard away, so the forecast is in view
+    $('place').textContent = place.name; $('when').textContent = 'Finding your forecast…';   // render() fills in the rest
     load(place);
   }
   function show(found) {
@@ -62,8 +64,25 @@
     else if (e.key === 'Escape') { e.preventDefault(); close(); }
     else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); choose(places[active]); }
   });
-  list.addEventListener('pointerdown', e => e.preventDefault());   // keep the cursor in the box while tapping
-  list.addEventListener('mousedown', e => e.preventDefault());
-  input.addEventListener('blur', close);
+  // Hold the list still from press to release. If it refreshed or closed in between, the tap would be lost.
+  list.addEventListener('pointerdown', () => { pressing = true; clearTimeout(timer); request++; });
+  list.addEventListener('mousedown', e => e.preventDefault());   // keep the cursor in the box
+  // On touch screens, choose as the finger lifts: a slow press never becomes a click. A finger that moved is scrolling.
+  let start = null;
+  list.addEventListener('touchstart', e => { const t = e.touches[0]; start = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+  list.addEventListener('touchend', e => {
+    const t = e.changedTouches[0], li = e.target.closest('li'), i = [...list.children].indexOf(li);
+    if (!start || i < 0 || Math.hypot(t.clientX - start.x, t.clientY - start.y) > 12) return;
+    if (e.cancelable) e.preventDefault();   // no second, late click on whatever is underneath
+    choose(places[i]);
+  });
+  const release = () => setTimeout(() => {   // after the click has had its turn
+    if (!pressing) return;
+    pressing = false;
+    if (document.activeElement !== input) close();
+  });
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  input.addEventListener('blur', () => { if (!pressing) close(); });
   form.addEventListener('submit', close);
 })();
