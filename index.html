@@ -24,8 +24,9 @@
     <div class="controls">
       <form class="search" id="search-form">
         <label for="city" hidden>City</label>
-        <input id="city" name="city" placeholder="Look up a city" autocomplete="off">
+        <input id="city" name="city" placeholder="Look up a city" autocomplete="off" spellcheck="false" role="combobox" aria-label="Look up a city" aria-autocomplete="list" aria-expanded="false" aria-controls="city-list">
         <button type="submit">Go</button>
+        <ul class="suggestions" id="city-list" role="listbox" aria-label="Matching places" hidden></ul>
       </form>
       <button class="locate" id="locate" type="button" aria-label="Use my location" title="Use my location">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 10.6l6.6 2.8L13.4 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
@@ -111,6 +112,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <!-- Kind Skies, in order: app.js first, since the others use its helpers -->
 <script src="js/app.js"></script>
+<script src="js/search.js"></script>
 <script src="js/globe.js"></script>
 <script src="js/radar.js"></script>
 <script src="js/alerts.js"></script>

@@ -52,7 +52,7 @@ header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify
 .brand { font-family: var(--font-display); font-weight: 600; font-size: 22px; display: flex; align-items: center; gap: 8px; }
 .brand svg { width: 28px; height: 28px; }
 .controls { display: flex; gap: 8px; flex: 1 1 280px; justify-content: flex-end; }
-form.search { display: flex; flex: 1; min-width: 0; max-width: 340px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 4px 4px 14px; }
+form.search { position: relative; display: flex; flex: 1; min-width: 0; max-width: 340px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 4px 4px 14px; }
 form.search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; outline: none; }
 form.search button, .units button { font: inherit; font-weight: 600; border: 0; cursor: pointer; border-radius: 999px; }
 form.search button { background: var(--accent); color: #fff; padding: 6px 14px; }
@@ -73,6 +73,11 @@ form.search button { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .locate.busy svg { animation: none; opacity: .5; } }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 form.search:focus-within { border-color: var(--accent); }
+/* Sits above everything, including the radar map's controls (z-index 1000). */
+.suggestions { position: absolute; z-index: 1100; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 6px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 8px 24px rgba(46, 42, 59, .16); }
+.suggestions li { padding: 10px 12px; border-radius: 12px; cursor: pointer; overflow-wrap: anywhere; }
+.suggestions li:hover, .suggestions li[aria-selected="true"] { background: var(--accent-soft); }
+.suggestions small { font-size: 13px; color: var(--ink-soft); }
 
 .notice { background: var(--accent-soft); border-radius: 14px; padding: 10px 14px; font-size: 14px; color: var(--ink); }
 .notice strong { font-weight: 700; }
