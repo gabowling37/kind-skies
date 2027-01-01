@@ -85,7 +85,7 @@ images/earth.png  1024×512 equirectangular Earth texture for the globe
 - Each file starts with a header comment saying what it does and that it is a plain script. Separate sections with banners such as `// ---------- Name ----------`.
 - Comments explain *why*, in the same friendly voice as the copy.
 - Keep values in metric internally (°C, km/h) and convert only for display with `deg()` and `wind()`. The F/C choice lives in `state.unit`.
-- `localStorage` keys use the `ks-` prefix (`ks-unit`, `ks-city`, and `ks-where`, which is `here` when the last choice was "Use my location"). Always wrap storage access in `try/catch`.
+- `localStorage` keys use the `ks-` prefix (`ks-unit`, `ks-city`, `ks-where`, which is `here` when the last choice was "Use my location", and `ks-tidied`, which marks that the old auto-saved Lexington default has been cleared once). Always wrap storage access in `try/catch`.
 - DOM building:
   - `app.js` uses template strings with `innerHTML`, but only for numeric or internally authored values.
   - External text (NWS alert content, API strings) must go through `textContent`. `alerts.js` uses its `el(tag, cls, text)` helper for this. Don't put external or user text into `innerHTML`.

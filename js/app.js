@@ -313,6 +313,14 @@ $('locate').addEventListener('click', () => { if (!$('locate').classList.contain
 // so a permission prompt never pops up before the page has loaded.
 document.addEventListener('DOMContentLoaded', async () => {
   setUnit(state.unit);
+  // Kind Skies used to start in Lexington and save it as if it had been chosen. Forget that once per browser,
+  // so those visitors get a guess near them. Anyone who looks up Lexington after this keeps it.
+  try {
+    if (!localStorage.getItem('ks-tidied')) {
+      if (localStorage.getItem('ks-city') === 'Lexington, Kentucky') localStorage.removeItem('ks-city');
+      localStorage.setItem('ks-tidied', '1');
+    }
+  } catch (e) {}
   let startCity = NEARBY, wantsHere = false;
   try { startCity = localStorage.getItem('ks-city') || startCity; wantsHere = localStorage.getItem('ks-where') === 'here'; } catch (e) {}
   if (wantsHere) {
