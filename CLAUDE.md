@@ -29,6 +29,8 @@ js/globe.js       Three.js globe + sun/moon astronomy  → exposes `globe`
 js/radar.js       Leaflet radar map + alert outlines   → exposes `radar`
 js/alerts.js      NWS alerts, calm framing, breathing guide → exposes `alerts`
 images/earth.png  1024×512 equirectangular Earth texture for the globe
+images/icon*      The header logo as tab and home-screen icons (redraw all sizes from icon.svg if the logo changes)
+site.webmanifest  Name and icons for phone home screens
 ```
 
 ### Scripts are plain globals, not modules
