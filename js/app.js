@@ -66,16 +66,50 @@ function icon(code, isDay = 1) {
 
 // ---------- Getting the data ----------
 // Live data: Open-Meteo's free geocoding + forecast APIs (no key needed).
+const STATES = Object.fromEntries(('AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|' +
+  'FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|' +
+  'MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|' +
+  'NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|' +
+  'TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming').split('|').map(s => [s.slice(0, 2), s.slice(3)]));
+// "Kentucky" → "KY". Anything that isn't a US state comes back empty.
+function stateCode(area) {
+  if (/^Washington,? D\.? ?C/i.test(area || '')) return 'DC';
+  return Object.keys(STATES).find(k => STATES[k] === area) || '';
+}
+// "Nicholasville, KY" in the US, "Paris, Île-de-France" elsewhere.
+const placeName = (town, area, cc) => [town, (cc === 'US' && stateCode(area)) || area].filter(Boolean).join(', ');
+
+// How well a search result fits what was typed after the comma: 3 exact, 2 the start of it, 1 loosely, 0 not at all.
+function fit(x, hint) {
+  const h = hint.toLowerCase(), area = (x.admin1 || '').toLowerCase(), country = (x.country || '').toLowerCase();
+  const code = x.country_code === 'US' ? stateCode(x.admin1).toLowerCase() : '', cc = (x.country_code || '').toLowerCase();
+  if (h === code || h === area) return 3;
+  if (h === country || h === cc || (cc === 'us' && /^(usa|u\.s\.(a\.)?|america)$/.test(h)) || (cc === 'gb' && h === 'uk')) return 2.5;
+  if (code.startsWith(h) || area.startsWith(h) || country.startsWith(h)) return 2;
+  return h.length > 2 && (area.includes(h) || country.includes(h)) ? 1 : 0;
+}
+// Every place matching what was typed, best first. The search matches city names only, so "Dayton, OH"
+// searches "Dayton" and then keeps the results in Ohio. If none fit, they are all kept.
+async function findPlaces(text) {
+  const [city, ...hints] = text.split(',').map(s => s.trim()).filter(Boolean);
+  if (!city) return [];
+  const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=' + (hints.length ? 100 : 20) + '&name=' + encodeURIComponent(city));
+  let found = (await r.json()).results || [];
+  // No comma? "Dayton OH" means the same thing.
+  const m = !found.length && !hints.length && city.match(/^(.+)\s+([a-z]{2})$/i);
+  if (m && STATES[m[2].toUpperCase()]) return findPlaces(m[1] + ', ' + m[2]);
+  const towns = found.filter(x => /^PPL/.test(x.feature_code || ''));   // towns, rather than airports and parks
+  if (towns.length) found = towns;
+  const score = x => hints.reduce((sum, h) => { const f = fit(x, h); return f && sum !== null ? sum + f : null; }, 0);
+  const fitting = found.filter(x => score(x) !== null).sort((a, b) => score(b) - score(a));
+  return (fitting.length ? fitting : found).map(x => ({
+    name: placeName(x.name, x.admin1 || x.country, x.country_code), lat: x.latitude, lon: x.longitude, cc: x.country_code,
+    county: x.admin2 || '', country: x.admin1 ? x.country || '' : '' }));
+}
 async function geocode(name) {
-  // The search matches city names only, so "Dayton, Ohio" searches "Dayton"
-  // and then prefers the result whose state or country matches "Ohio".
-  const [city, ...rest] = name.split(',').map(s => s.trim());
-  const hint = rest.join(' ').toLowerCase();
-  const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=10&name=' + encodeURIComponent(city));
-  const j = await r.json();
-  if (!j.results || !j.results.length) throw new Error('notfound');
-  const p = (hint && j.results.find(x => [x.admin1, x.country, x.country_code].some(v => v && (v.toLowerCase().includes(hint) || hint.includes(v.toLowerCase()))))) || j.results[0];
-  return { name: [p.name, p.admin1 || p.country].filter(Boolean).join(', '), lat: p.latitude, lon: p.longitude, cc: p.country_code };
+  const [best] = await findPlaces(name);
+  if (!best) throw new Error('notfound');
+  return best;
 }
 async function forecast(place) {
   const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + place.lat + '&longitude=' + place.lon +
@@ -115,7 +149,7 @@ function locate() {
     try {
       const j = await (await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en&latitude=' + lat + '&longitude=' + lon)).json();
       const town = j.city || j.locality, area = j.principalSubdivision || j.countryName;
-      return { name: [town, area].filter(Boolean).join(', ') || 'Your location', lat, lon, cc: j.countryCode || null };
+      return { name: placeName(town, area, j.countryCode) || 'Your location', lat, lon, cc: j.countryCode || null };
     } catch (e) { return { name: 'Your location', lat, lon, cc: null }; }
   });
 }
@@ -128,7 +162,7 @@ async function nearby() {
     const r = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en', { signal: AbortSignal.timeout(4000) });
     const j = await r.json(), town = j.city || j.locality;
     if (!r.ok || !town || !Number.isFinite(j.latitude) || !Number.isFinite(j.longitude)) throw new Error('noguess');
-    return { name: [town, j.principalSubdivision || j.countryName].filter(Boolean).join(', '),
+    return { name: placeName(town, j.principalSubdivision || j.countryName, j.countryCode),
       lat: +j.latitude.toFixed(2), lon: +j.longitude.toFixed(2), cc: j.countryCode || null, guess: true };
   } catch (e) { return geocode(DEFAULT_CITY); }
 }
@@ -218,8 +252,8 @@ function showNotice(text, lead) {
   n.hidden = !text && !lead;
 }
 
-// Pass a city name, HERE to use the phone's or browser's own location, or NEARBY for a first guess.
-const HERE = '@here', NEARBY = '@nearby', DEFAULT_CITY = 'Nicholasville, Kentucky';
+// Pass a city name, a place picked from the suggestions, HERE to use the phone's or browser's own location, or NEARBY for a first guess.
+const HERE = '@here', NEARBY = '@nearby', DEFAULT_CITY = 'Nicholasville, KY';
 async function load(cityName) {
   const here = cityName === HERE, btn = $('locate'), mine = load.latest = (load.latest || 0) + 1;
   document.querySelector('.wrap').classList.add('loading');
@@ -236,7 +270,7 @@ async function load(cityName) {
     } else if (cityName === NEARBY) {
       place = await nearby();
       if (place.guess) note = 'This is our best guess at where you are. If it’s a little off, look up your city or tap “Use my location”.';
-    } else place = await geocode(cityName);
+    } else place = cityName.name ? cityName : await geocode(cityName);
     const data = await forecast(place);
     if (mine !== load.latest) return;   // someone picked another place while this one was loading
     state.data = data;
@@ -246,12 +280,12 @@ async function load(cityName) {
     // Only remember places people chose, so a first guess is made fresh each visit.
     if (!note && cityName !== NEARBY) try {
       if (here) localStorage.setItem('ks-where', 'here');
-      else { localStorage.setItem('ks-city', cityName); localStorage.removeItem('ks-where'); }
+      else { localStorage.setItem('ks-city', cityName.name ? JSON.stringify(cityName) : cityName); localStorage.removeItem('ks-where'); }
     } catch (e) {}
   } catch (err) {
     if (mine !== load.latest) return;
     if (err.message === 'notfound' && cityName !== NEARBY) {
-      showNotice(`We couldn't find “${cityName}”. Try adding the state or country, like “Dayton, Ohio”.`);
+      showNotice(`We couldn't find “${cityName}”. Try adding the state or country, like “Dayton, OH”.`);
     } else if (err.why) {
       showNotice(err.why);   // location trouble: keep showing the forecast we already have
     } else {
@@ -323,6 +357,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch (e) {}
   let startCity = NEARBY, wantsHere = false;
   try { startCity = localStorage.getItem('ks-city') || startCity; wantsHere = localStorage.getItem('ks-where') === 'here'; } catch (e) {}
+  // A place picked from the suggestions is saved whole, so the same Springfield comes back next time.
+  try { const p = JSON.parse(startCity); if (p.name && Number.isFinite(p.lat) && Number.isFinite(p.lon)) startCity = p; } catch (e) {}
   if (wantsHere) {
     try { if ((await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') startCity = HERE; } catch (e) {}
   }

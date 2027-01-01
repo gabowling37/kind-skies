@@ -24,6 +24,7 @@ Guidance for working in this repository.
 index.html        Single page: static skeleton of sections with element IDs that JS fills in
 css/styles.css    All styles; color/font tokens at the top, then sections (radar, alerts, …)
 js/app.js         Shared helpers, data fetching, render(), controls, startup
+js/search.js      City suggestions while typing in the search box
 js/globe.js       Three.js globe + sun/moon astronomy  → exposes `globe`
 js/radar.js       Leaflet radar map + alert outlines   → exposes `radar`
 js/alerts.js      NWS alerts, calm framing, breathing guide → exposes `alerts`
@@ -32,7 +33,7 @@ images/earth.png  1024×512 equirectangular Earth texture for the globe
 
 ### Scripts are plain globals, not modules
 
-- The JS files are classic `<script>` tags sharing one global scope. **Load order matters**: `app.js` → `globe.js` → `radar.js` → `alerts.js` (see the bottom of `index.html`).
+- The JS files are classic `<script>` tags sharing one global scope. **Load order matters**: `app.js` → `search.js` → `globe.js` → `radar.js` → `alerts.js` (see the bottom of `index.html`).
 - `app.js` defines the shared helpers the other files use: `$` (getElementById), `state`, `deg`, `wind`, `describe`, `icon`, and others. Its startup code runs on `DOMContentLoaded`, so it can call `globe`, `radar` and `alerts` even though those files load after it.
 - Each feature file is one IIFE singleton with a tiny public API:
   - `globe.update(lat, lon)`
@@ -44,13 +45,13 @@ images/earth.png  1024×512 equirectangular Earth texture for the globe
 
 ### Data flow (`js/app.js`)
 
-1. `load(city)` calls `geocode(name)`. `geocode` searches on the part before the comma, then prefers the result whose state or country matches the rest ("Dayton, Ohio").
+1. `load(city)` calls `geocode(name)`. `geocode` takes the best result of `findPlaces(text)`, which searches on the part before the comma, then keeps the results whose state or country matches the rest ("Dayton, OH" or "Dayton, Ohio"). `search.js` uses the same function for its suggestions and passes the picked place object to `load()`. US places are named with the state abbreviation (`placeName()`, `STATES`).
    `load(HERE)` (the "Use my location" button, `#locate`) calls `locate()` instead. `locate()` uses the browser's Geolocation API (HTTPS or localhost only), rounds the coordinates to 2 decimals (about 1 km), and asks BigDataCloud for a town name and country code. If that lookup fails, the place is "Your location" with an unknown `cc`, and alerts still check weather.gov. Location errors carry a friendly `why` message that is shown as a notice, and the current forecast stays.
 2. `forecast(place)` reshapes Open-Meteo's column arrays into one object:
    `{ place, lat, lon, cc, current, hourly[24], daily[10] }`. `sampleData()` returns the same shape.
 3. The result goes into `state.data`, then `render()` redraws the whole page and hands the location to `globe`, `radar` and `alerts`.
 4. `render()` is idempotent and re-runs on unit changes. Alerts only refetch when location or live/sample status changes (`render.alertKey`).
-5. On startup `.wrap` has the `booting` class, so only the header and a "Finding your forecast…" line show. `load()` fetches the starting place, then removes `booting`. The starting place is your location if `ks-where` is `here` and the browser already grants location permission (startup never triggers a permission prompt); otherwise it is the saved city, or `load(NEARBY)` for someone who has never picked a place. `nearby()` calls BigDataCloud without coordinates, which estimates the location from the internet connection with no permission prompt. The page says it is a guess, and it is never saved. If there is no estimate within 4 seconds, it uses `DEFAULT_CITY` ("Nicholasville, Kentucky"). `load.latest` lets the newest `load()` win when several overlap. Sample data appears only as a fallback, when live data can't load or the first city isn't found.
+5. On startup `.wrap` has the `booting` class, so only the header and a "Finding your forecast…" line show. `load()` fetches the starting place, then removes `booting`. The starting place is your location if `ks-where` is `here` and the browser already grants location permission (startup never triggers a permission prompt); otherwise it is the saved city, or `load(NEARBY)` for someone who has never picked a place. `nearby()` calls BigDataCloud without coordinates, which estimates the location from the internet connection with no permission prompt. The page says it is a guess, and it is never saved. If there is no estimate within 4 seconds, it uses `DEFAULT_CITY` ("Nicholasville, KY"). `load.latest` lets the newest `load()` win when several overlap. Sample data appears only as a fallback, when live data can't load or the first city isn't found.
 
 - `describe(code, isDay)` maps WMO weather codes to a group (`clear/partly/cloud/fog/rain/snow/storm`), a label, a sky theme, and a gentle message. `icon(code, isDay)` draws inline SVG for each group.
 - Radar: US locations (`cc === 'US'`) use NOAA NEXRAD via IEM (last 50 min, 5-min steps). Everywhere else uses RainViewer (maxNativeZoom 7). The basemap is OpenFreeMap through MapLibre, restyled when the theme changes.
@@ -85,7 +86,7 @@ images/earth.png  1024×512 equirectangular Earth texture for the globe
 - Each file starts with a header comment saying what it does and that it is a plain script. Separate sections with banners such as `// ---------- Name ----------`.
 - Comments explain *why*, in the same friendly voice as the copy.
 - Keep values in metric internally (°C, km/h) and convert only for display with `deg()` and `wind()`. The F/C choice lives in `state.unit`.
-- `localStorage` keys use the `ks-` prefix (`ks-unit`, `ks-city`, `ks-where`, which is `here` when the last choice was "Use my location", and `ks-tidied`, which marks that the old auto-saved Lexington default has been cleared once). Always wrap storage access in `try/catch`.
+- `localStorage` keys use the `ks-` prefix (`ks-unit`, `ks-city` (typed text, or JSON for a place picked from the suggestions), `ks-where`, which is `here` when the last choice was "Use my location", and `ks-tidied`, which marks that the old auto-saved Lexington default has been cleared once). Always wrap storage access in `try/catch`.
 - DOM building:
   - `app.js` uses template strings with `innerHTML`, but only for numeric or internally authored values.
   - External text (NWS alert content, API strings) must go through `textContent`. `alerts.js` uses its `el(tag, cls, text)` helper for this. Don't put external or user text into `innerHTML`.
