@@ -53,7 +53,8 @@ header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify
 .brand svg { width: 28px; height: 28px; }
 .controls { display: flex; gap: 8px; flex: 1 1 280px; justify-content: flex-end; }
 form.search { position: relative; display: flex; flex: 1; min-width: 0; max-width: 340px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 4px 4px 14px; }
-form.search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; outline: none; }
+/* 16px or larger, or iPhones zoom the page in when the box is tapped. */
+form.search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; outline: none; }
 form.search button, .units button { font: inherit; font-weight: 600; border: 0; cursor: pointer; border-radius: 999px; }
 form.search button { background: var(--accent); color: #fff; padding: 6px 14px; }
 .units { flex: none; position: relative; display: grid; grid-template-columns: 44px 44px; height: 36px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px; align-self: center; }
